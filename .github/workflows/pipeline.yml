@@ -1,0 +1,96 @@
+name: Predictive Maintenance Pipeline
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["predictive_maintenance/deployment/**", "**.md"]   # the model commit must not re-trigger the pipeline
+  workflow_dispatch:                                                  # allow a manual run from the Actions tab
+
+concurrency:
+  group: pipeline-${{ github.ref }}                                   # one run at a time per branch
+  cancel-in-progress: true                                            # a newer push replaces an older run
+
+permissions:
+  contents: write                                                     # needed to push the model back to main
+
+jobs:
+  register-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Register and validate the dataset
+        run: python predictive_maintenance/model_building/data_register.py
+
+  prepare-data:
+    needs: register-data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Clean the data and split it into train and test sets
+        run: python predictive_maintenance/model_building/prep.py
+      - name: Share the train/test split with the next job
+        uses: actions/upload-artifact@v4
+        with:
+          name: train-test-split
+          path: |
+            Xtrain.csv
+            Xtest.csv
+            ytrain.csv
+            ytest.csv
+
+  train-model:
+    needs: prepare-data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Load the train/test split from the previous job
+        uses: actions/download-artifact@v4
+        with:
+          name: train-test-split
+      - name: Tune the models, track them in MLflow and save the best one
+        run: python predictive_maintenance/model_building/train.py
+      - name: Choose the alert threshold from the business cost
+        run: python predictive_maintenance/model_building/threshold.py
+      - name: Smoke-test the files the Streamlit app loads
+        run: |
+          python - <<'EOF'
+          import json, joblib, pandas as pd
+          model = joblib.load("predictive_maintenance/deployment/best_predictive_maintenance_model_v1.joblib")
+          meta = json.load(open("predictive_maintenance/deployment/best_model_metrics.json"))
+          assert 0 < meta["alert_threshold"] < 1, "alert threshold missing"
+          proba = model.predict_proba(pd.read_csv("Xtest.csv")[meta["features"]].head(5))[:, 1]
+          assert ((proba >= 0) & (proba <= 1)).all()
+          print("Smoke test passed:", meta["model"], "alert threshold", meta["alert_threshold"], proba.round(3))
+          EOF
+      - name: Keep the MLflow runs as evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-runs
+          path: mlruns
+      - name: Commit the best model and threshold to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add predictive_maintenance/deployment/
+          if git diff --cached --quiet; then
+            echo "No changes to the model files"
+            exit 0
+          fi
+          git commit -m "Update best model and alert threshold [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
