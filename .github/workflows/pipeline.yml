@@ -64,25 +64,23 @@ jobs:
           name: train-test-split
       - name: Tune the models, track them in MLflow and save the best one
         run: python predictive_maintenance/model_building/train.py
-      - name: Choose the alert threshold from the business cost
-        run: python predictive_maintenance/model_building/threshold.py
       - name: Smoke-test the files the Streamlit app loads
         run: |
           python - <<'EOF'
           import json, joblib, pandas as pd
           model = joblib.load("predictive_maintenance/deployment/best_predictive_maintenance_model_v1.joblib")
           meta = json.load(open("predictive_maintenance/deployment/best_model_metrics.json"))
-          assert 0 < meta["alert_threshold"] < 1, "alert threshold missing"
+          assert 0 < meta["classification_threshold"] < 1, "threshold missing"
           proba = model.predict_proba(pd.read_csv("Xtest.csv")[meta["features"]].head(5))[:, 1]
           assert ((proba >= 0) & (proba <= 1)).all()
-          print("Smoke test passed:", meta["model"], "alert threshold", meta["alert_threshold"], proba.round(3))
+          print("Smoke test passed:", meta["model"], "threshold", meta["classification_threshold"], proba.round(3))
           EOF
       - name: Keep the MLflow runs as evidence
         uses: actions/upload-artifact@v4
         with:
           name: mlflow-runs
           path: mlruns
-      - name: Commit the best model and threshold to main
+      - name: Commit the best model to main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -91,6 +89,6 @@ jobs:
             echo "No changes to the model files"
             exit 0
           fi
-          git commit -m "Update best model and alert threshold [skip ci]"
+          git commit -m "Update best model [skip ci]"
           git pull --rebase origin main
           git push origin HEAD:main
