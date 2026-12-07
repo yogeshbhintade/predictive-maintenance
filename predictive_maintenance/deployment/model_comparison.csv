@@ -1,0 +1,4 @@
+model,cv_roc_auc,test_accuracy,test_precision,test_recall,test_f1,test_roc_auc,best_params
+XGBoost,0.7024782417366783,0.6662400819042744,0.6943978530694398,0.8404384896467723,0.7604702424687729,0.7030718062223962,"{""colsample_bytree"": 0.6, ""learning_rate"": 0.05, ""max_depth"": 3, ""n_estimators"": 200, ""reg_lambda"": 5, ""subsample"": 1.0}"
+RandomForest,0.7002622497326365,0.661888917327873,0.6796727501573316,0.876979293544458,0.7658216628257402,0.7018983448106774,"{""max_depth"": 6, ""max_features"": ""sqrt"", ""min_samples_leaf"": 5, ""n_estimators"": 100}"
+DecisionTree,0.6827270783972131,0.6577937036089071,0.6887994634473508,0.8339423467316281,0.7544536271808999,0.6801978140749013,"{""criterion"": ""gini"", ""max_depth"": 5, ""min_samples_leaf"": 50}"

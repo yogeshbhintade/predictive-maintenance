@@ -1,0 +1,36 @@
+{
+  "model": "XGBoost",
+  "classification_threshold": 0.5,
+  "cv_roc_auc": 0.7025,
+  "best_params": {
+    "colsample_bytree": 0.6,
+    "learning_rate": 0.05,
+    "max_depth": 3,
+    "n_estimators": 200,
+    "reg_lambda": 5,
+    "subsample": 1.0
+  },
+  "features": [
+    "engine_rpm",
+    "lub_oil_pressure",
+    "fuel_pressure",
+    "coolant_pressure",
+    "lub_oil_temp",
+    "coolant_temp"
+  ],
+  "train_metrics": {
+    "accuracy": 0.6854,
+    "precision": 0.7084,
+    "recall": 0.8518,
+    "f1": 0.7735,
+    "roc_auc": 0.727
+  },
+  "test_metrics": {
+    "accuracy": 0.6662,
+    "precision": 0.6944,
+    "recall": 0.8404,
+    "f1": 0.7605,
+    "roc_auc": 0.7031
+  },
+  "mlflow_run_id": "eb37693eb76a4fc1ba480b0ad71a58bf"
+}
